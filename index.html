@@ -1,7 +1,285 @@
-<!DOCTYPE html><html><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="manifest" href="./manifest.json">
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Авто и транспорт — карточки</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#007bff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AutoCards">
+
+  <style>
+    :root {
+      --card-width: 320px;
+      --card-height: 240px;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f9fa;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px 10px 30px 10px;
+      box-sizing: border-box;
+    }
+
+    h2 {
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .card {
+      width: var(--card-width);
+      height: var(--card-height);
+      perspective: 1000px;
+      flex-shrink: 0;
+      margin-top: 10px;
+    }
+
+    .inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transition: transform 0.8s;
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .flipped {
+      transform: rotateY(180deg);
+    }
+
+    .front, .back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      background: white;
+      border: 2px solid #333;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .back {
+      transform: rotateY(180deg);
+    }
+
+    .word {
+      font-size: 22px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .sentence {
+      font-size: 16px;
+      color: #555;
+      margin: 0 10px;
+    }
+
+    .audio-btn {
+      margin-top: 15px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.3s;
+    }
+
+    .audio-btn:hover {
+      background: #0056b3;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 15px;
+      background: #e9ecef;
+      transition: background 0.3s;
+    }
+
+    .controls button:hover {
+      background: #d6d8da;
+    }
+
+    @media (max-height: 700px) {
+      :root {
+        --card-width: 260px;
+        --card-height: 190px;
+      }
+      .word { font-size: 20px; }
+      .sentence { font-size: 14px; }
+      .controls { margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<h2>🃏 Авто и транспорт — карточки</h2>
+
+<div class="card" onclick="flipCard()">
+  <div class="inner" id="cardInner">
+    <div class="front" id="front"></div>
+    <div class="back" id="back"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="prevCard()">⬅ Назад</button>
+  <button onclick="shuffleCards()">🔀 Перемешать</button>
+  <button onclick="nextCard()">Вперёд ➡</button>
+</div>
+
 <script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js');}
+// Регистрация сервис-воркера для PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js').catch(console.error);
+}
+
+const cards = [
+  // Auto
+  {ru:"транспортное средство", ruEx:"У моего отца есть одно транспортное средство.", de:"das Kfz", deEx:"Mein Vater hat ein Kraftfahrzeug."},
+  {ru:"машина", ruEx:"Моя машина стоит перед домом.", de:"der Wagen", deEx:"Mein Wagen steht vor dem Haus."},
+  {ru:"мотор", ruEx:"Мотор машины не работает.", de:"der Motor", deEx:"Der Motor des Wagens funktioniert nicht."},
+  {ru:"аккумулятор", ruEx:"Аккумулятор в машине пустой.", de:"die Batterie", deEx:"Die Batterie im Auto ist leer."},
+  {ru:"легковой автомобиль", ruEx:"У нас есть один легковой автомобиль.", de:"der Pkw", deEx:"Wir haben einen Pkw."},
+  {ru:"шина", ruEx:"Одна шина старая.", de:"der Reifen", deEx:"Ein Reifen ist alt."},
+  {ru:"менять", ruEx:"Мне нужно поменять шину.", de:"wechseln", deEx:"Ich muss den Reifen wechseln."},
+  {ru:"тормозить", ruEx:"Водитель тормозит перед светофором.", de:"bremsen", deEx:"Der Fahrer bremst vor der Ampel."},
+  {ru:"заправка", ruEx:"Мы ищем заправку.", de:"die Tankstelle", deEx:"Wir suchen eine Tankstelle."},
+  {ru:"заправляться", ruEx:"Я заправляю машину.", de:"tanken", deEx:"Ich tanke das Auto."},
+  {ru:"бензин", ruEx:"Бензин здесь дорогой.", de:"das Benzin", deEx:"Das Benzin ist hier teuer."},
+  {ru:"дизель", ruEx:"Моя машина ездит на дизеле.", de:"der Diesel", deEx:"Mein Auto fährt mit Diesel."},
+  {ru:"поломка", ruEx:"У нас поломка на трассе.", de:"die Panne", deEx:"Wir haben eine Panne auf der Autobahn."},
+  {ru:"мастерская", ruEx:"Машина стоит в мастерской.", de:"die Werkstatt", deEx:"Das Auto steht in der Werkstatt."},
+  {ru:"инструмент", ruEx:"У него нет инструмента.", de:"das Werkzeug", deEx:"Er hat kein Werkzeug."},
+
+  // Verkehr
+  {ru:"мост", ruEx:"Мы идём через мост.", de:"die Brücke", deEx:"Wir gehen über die Brücke."},
+  {ru:"перекрёсток", ruEx:"На перекрёстке много машин.", de:"die Kreuzung", deEx:"An der Kreuzung sind viele Autos."},
+  {ru:"парковаться", ruEx:"Я паркую машину здесь.", de:"parken", deEx:"Ich parke das Auto hier."},
+  {ru:"вперёд", ruEx:"Машина едет вперёд.", de:"vorwärts", deEx:"Das Auto fährt vorwärts."},
+  {ru:"назад", ruEx:"Он едет назад.", de:"rückwärts", deEx:"Er fährt rückwärts."},
+  {ru:"показывать", ruEx:"Он показывает направо.", de:"zeigen", deEx:"Er zeigt nach rechts."},
+  {ru:"мимо", ruEx:"Автобус проезжает мимо дома.", de:"vorbei", deEx:"Der Bus fährt am Haus vorbei."},
+  {ru:"спереди", ruEx:"Спереди стоит автобус.", de:"vorn", deEx:"Vorn steht ein Bus."},
+  {ru:"сзади", ruEx:"Сзади едет велосипед.", de:"hinten", deEx:"Hinten fährt ein Fahrrad."},
+  {ru:"движение", ruEx:"Сегодня сильное движение.", de:"der Verkehr", deEx:"Heute ist viel Verkehr."},
+  {ru:"светофор", ruEx:"Светофор красный.", de:"die Ampel", deEx:"Die Ampel ist rot."},
+  {ru:"осторожный", ruEx:"Будь осторожен на дороге.", de:"vorsichtig", deEx:"Sei vorsichtig auf der Straße."},
+  {ru:"неосторожный", ruEx:"Он был неосторожным.", de:"unvorsichtig", deEx:"Er war unvorsichtig."},
+  {ru:"быть внимательным", ruEx:"Дети должны быть внимательными.", de:"aufpassen", deEx:"Kinder müssen aufpassen."},
+  {ru:"обращать внимание", ruEx:"Обращай внимание на дорогу.", de:"achtgeben", deEx:"Gib auf die Straße acht."},
+  {ru:"опасный", ruEx:"Эта дорога опасная.", de:"gefährlich", deEx:"Diese Straße ist gefährlich."},
+  {ru:"неопасный", ruEx:"Район спокойный и неопасный.", de:"ungefährlich", deEx:"Das Viertel ist ungefährlich."},
+  {ru:"авария", ruEx:"Вчера была авария.", de:"der Unfall", deEx:"Gestern gab es einen Unfall."},
+
+  // Phrases
+  {ru:"парковаться задом", ruEx:"Я не люблю парковаться задом.", de:"rückwärts einparken", deEx:"Ich mag nicht rückwärts einzuparken."},
+  {ru:"будь внимателен!", ruEx:"Будь внимателен, здесь опасно!", de:"Gib acht!", deEx:"Gib acht, hier ist es gefährlich!"},
+
+  // Autokauf
+  {ru:"договор", ruEx:"Мы подписываем договор.", de:"der Vertrag", deEx:"Wir unterschreiben den Vertrag."},
+  {ru:"продавать", ruEx:"Он продаёт машину.", de:"verkaufen", deEx:"Er verkauft sein Auto."},
+  {ru:"новый", ruEx:"Я хочу новую машину.", de:"neu", deEx:"Ich möchte ein neues Auto."},
+  {ru:"подержанный", ruEx:"Мы покупаем подержанный автомобиль.", de:"gebraucht", deEx:"Wir kaufen ein gebrauchtes Auto."},
+  {ru:"регистрация", ruEx:"Мне нужна регистрация машины.", de:"die Zulassung", deEx:"Ich brauche die Zulassung."},
+  {ru:"номерной знак", ruEx:"У машины новый номерной знак.", de:"das Kennzeichen", deEx:"Das Auto hat ein neues Kennzeichen."},
+  {ru:"техосмотр", ruEx:"Машина должна пройти техосмотр.", de:"der TÜV", deEx:"Das Auto muss zum TÜV."},
+  {ru:"права", ruEx:"У меня нет прав.", de:"der Führerschein", deEx:"Ich habe keinen Führerschein."},
+
+  // Bahnverkehr
+  {ru:"расписание", ruEx:"Я смотрю расписание.", de:"der Fahrplan", deEx:"Ich schaue den Fahrplan."},
+  {ru:"соединение", ruEx:"У нас хорошее соединение.", de:"die Verbindung", deEx:"Wir haben eine gute Verbindung."},
+  {ru:"опоздание", ruEx:"Поезд имеет опоздание.", de:"die Verspätung", deEx:"Der Zug hat Verspätung."},
+  {ru:"спешить", ruEx:"Мы должны спешить.", de:"sich beeilen", deEx:"Wir müssen uns beeilen."},
+  {ru:"остановка", ruEx:"Остановка рядом.", de:"die Haltestelle", deEx:"Die Haltestelle ist in der Nähe."},
+  {ru:"пересаживаться", ruEx:"Я пересаживаюсь в Берлине.", de:"umsteigen", deEx:"Ich steige in Berlin um."},
+  {ru:"успевать", ruEx:"Я ещё успеваю на поезд.", de:"erreichen", deEx:"Ich erreiche noch den Zug."},
+  {ru:"пропускать", ruEx:"Он пропустил автобус.", de:"verpassen", deEx:"Er hat den Bus verpasst."},
+  {ru:"касса", ruEx:"Я покупаю билет у кассы.", de:"der Schalter", deEx:"Ich kaufe das Ticket am Schalter."},
+  {ru:"проездной на месяц", ruEx:"Я покупаю проездной на месяц.", de:"die Monatskarte", deEx:"Ich kaufe eine Monatskarte."},
+  {ru:"метро", ruEx:"Мы едем на метро.", de:"die U-Bahn", deEx:"Wir fahren mit der U-Bahn."},
+  {ru:"контроль", ruEx:"Сегодня была проверка билетов.", de:"die Kontrolle", deEx:"Heute gab es eine Kontrolle."}
+];
+
+let current = 0;
+
+function updateCard() {
+  const front = document.getElementById("front");
+  const back  = document.getElementById("back");
+  const card  = cards[current];
+
+  front.innerHTML =
+    `<div class="word">${card.ru}</div>
+     <div class="sentence">${card.ruEx}</div>`;
+
+  back.innerHTML =
+    `<div class="word">${card.de}</div>
+     <div class="sentence">${card.deEx}</div>
+     <button class="audio-btn" onclick="playAudio(event, '${card.deEx}')">🔊 Прослушать</button>`;
+}
+
+function flipCard() {
+  document.getElementById("cardInner").classList.toggle("flipped");
+}
+
+function nextCard() {
+  current = (current + 1) % cards.length;
+  document.getElementById("cardInner").classList.remove("flipped");
+  updateCard();
+}
+
+function prevCard() {
+  current = (current - 1 + cards.length) % cards.length;
+  document.getElementById("cardInner").classList.remove("flipped");
+  updateCard();
+}
+
+function shuffleCards() {
+  cards.sort(() => Math.random() - 0.5);
+  current = 0;
+  document.getElementById("cardInner").classList.remove("flipped");
+  updateCard();
+}
+
+function playAudio(event, text) {
+  event.stopPropagation();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "de-DE";
+  u.rate = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+updateCard();
 </script>
-</head><body>App installed</body></html>
+</body>
+</html>
+
